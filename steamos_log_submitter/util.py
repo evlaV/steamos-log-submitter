@@ -20,6 +20,7 @@ import sqlite3
 import subprocess
 import time
 import typing
+from collections.abc import Callable
 from elftools.elf.elffile import ELFFile
 from types import TracebackType
 from typing import Iterable, Optional, Type, Union
@@ -42,6 +43,7 @@ __all__ = [
     'get_path_package',
     'get_paths_packages',
     'get_pid_stat',
+    'get_product_info',
     'get_steamos_branch',
     'get_version_id',
     'read_file',
@@ -560,7 +562,9 @@ def get_dmi_info() -> dict[str, str]:
         'ZOTAC': board_name,
         'Default string': product_name,
     }
-    assert sys_vendor is None or isinstance(sys_vendor, str)
+    if sys_vendor is None:
+        return {}
+    assert isinstance(sys_vendor, str)
     assert board_name is None or isinstance(board_name, str)
     assert product_name is None or isinstance(product_name, str)
     if sys_vendor == 'Valve':
@@ -584,3 +588,52 @@ def get_dmi_info() -> dict[str, str]:
             info['vendor'] = sys_vendor
             info['product'] = products[sys_vendor][board_name]
     return info
+
+
+def get_device_tree_info() -> dict[str, str]:
+    def check_exists(path: str) -> Callable[[], bool]:
+        return lambda: os.path.exists(f'/proc/device-tree/{path}')
+
+    products = {
+        'qcom,sm8650': [
+            (check_exists('board-info/board_revision'), {
+                'vendor': 'Valve',
+                'product': 'Deckard',
+            }),
+        ]
+    }
+    compatible_str = sls.util.read_file('/proc/device-tree/compatible')
+    if not compatible_str:
+        return {}
+
+    assert isinstance(compatible_str, str)
+    compatibles = compatible_str.rstrip('\0').split('\0')
+    info: dict[str, str] = {}
+
+    for compatible in compatibles:
+        product = products.get(compatible)
+        if product is None:
+            continue
+        for (check, pinfo) in product:
+            try:
+                print(product)
+                if check():
+                    print('!')
+                    info.update(pinfo)
+                    break
+                print('?')
+            except OSError:
+                print('...')
+                pass
+        if info:
+            break
+
+    return info
+
+
+def get_product_info() -> dict[str, str]:
+    dmi_info = get_dmi_info()
+    dt_info = get_device_tree_info()
+
+    dmi_info.update(dt_info)
+    return dmi_info

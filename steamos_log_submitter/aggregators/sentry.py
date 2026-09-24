@@ -108,9 +108,9 @@ class SentryEvent(aggregators.AggregatorEvent):
             }
 
         try:
-            dmi_info = sls.util.get_dmi_info()
-            if 'product' in dmi_info:
-                tags['product'] = dmi_info['product']
+            info = sls.util.get_product_info()
+            if 'product' in info:
+                tags['product'] = info['product']
         except FileNotFoundError:
             pass
         except OSError as e:

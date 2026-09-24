@@ -4,6 +4,7 @@
 # Copyright (c) 2022-2025 Valve Software
 # Maintainer: Vicki Pfau <vi@endrift.com>
 import steamos_log_submitter as sls
+import os
 
 from . import open_shim  # NOQA: F401
 
@@ -18,11 +19,14 @@ def test_valve_sysinfo(monkeypatch, open_shim):
             return 'Jupiter\n'
         if fname.endswith('/board_name'):
             return 'Jupiter\n'
+        if fname.endswith('/compatible'):
+            raise FileNotFoundError
         assert False
 
     open_shim.cb(fake_dmi)
 
     info = sls.util.get_dmi_info()
+    assert sls.util.get_product_info() == info
     assert info == {
         'vendor': 'Valve',
         'bios': 'F7A0100',
@@ -739,3 +743,29 @@ def test_other_vendor_sysinfo(monkeypatch, open_shim):
 
     info = sls.util.get_dmi_info()
     assert not info
+
+
+def test_no_devtree(monkeypatch, open_shim):
+    open_shim.enoent()
+
+    info = sls.util.get_device_tree_info()
+    assert not info
+
+
+def test_deckard_devtree(monkeypatch, open_shim):
+    def fake_devtree(fname):
+        if fname.endswith('/compatible'):
+            return 'qcom,sm8650\0'
+        assert False
+
+    def fake_exists(fname):
+        return fname.endswith('/board-info/board_revision')
+
+    open_shim.cb(fake_devtree)
+    monkeypatch.setattr(os.path, 'exists', fake_exists)
+
+    info = sls.util.get_device_tree_info()
+    assert info == {
+        'vendor': 'Valve',
+        'product': 'Deckard',
+    }
