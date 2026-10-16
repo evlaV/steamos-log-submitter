@@ -32,6 +32,7 @@ MD_CRASHPAD_INFO_STREAM: Final[int] = 0x43500001
 
 class MinidumpHelper(Helper):
     valid_extensions = frozenset({'.md', '.dmp'})
+    journal_seconds = 30
 
     @staticmethod
     def sanitize_environ(env: dict[str, str]) -> None:
@@ -65,6 +66,18 @@ class MinidumpHelper(Helper):
                 event.tags[attr] = os.getxattr(fname, f'user.{attr}').decode(errors='replace')
             except OSError:
                 cls.logger.warning(f'Failed to get {attr} xattr on minidump.')
+
+        try:
+            cgroup = os.getxattr(fname, 'user.cgroup').decode(errors='replace')
+            if cgroup:
+                uid, unit = sls.util.get_unit_for_cgroup(cgroup)
+                if unit is not None:
+                    mtime = os.stat(fname).st_mtime
+                    journal, cursor = await sls.util.read_journal(unit, uid=uid, start_time=mtime - cls.journal_seconds, end_time=mtime)
+                    if journal:
+                        event.extra['journal'] = journal
+        except OSError as e:
+            cls.logger.warning(f'Failed to get journal on minidump: {e}')
 
         try:
             mf = await minidump.aminidumpfile.AMinidumpFile.parse(fname)

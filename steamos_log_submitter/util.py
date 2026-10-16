@@ -4,6 +4,7 @@
 # Copyright (c) 2022-2024 Valve Software
 # Maintainer: Vicki Pfau <vi@endrift.com>
 import asyncio
+import datetime
 import elftools.elf
 import elftools.common.exceptions
 import grp
@@ -23,7 +24,7 @@ import typing
 from collections.abc import Callable
 from elftools.elf.elffile import ELFFile
 from types import TracebackType
-from typing import Iterable, Optional, Type, Union
+from typing import Iterable, Optional, Tuple, Type, Union
 
 import steamos_log_submitter as sls
 from steamos_log_submitter.types import JSONEncodable
@@ -45,6 +46,7 @@ __all__ = [
     'get_pid_stat',
     'get_product_info',
     'get_steamos_branch',
+    'get_unit_for_cgroup',
     'get_version_id',
     'read_file',
     'read_journal',
@@ -268,6 +270,8 @@ def snake_case(text: str) -> str:
 async def read_journal(unit: str, cursor: Optional[str] = None, *,
                        current_boot: bool = False,
                        start_ago_ms: Optional[int] = None,
+                       start_time: Optional[float] = None,
+                       end_time: Optional[float] = None,
                        uid: Optional[int] = None,
                        allow_system: bool = True,
                        allow_user: bool = False) -> tuple[Optional[list[dict[str, JSONEncodable]]], Optional[str]]:
@@ -281,7 +285,15 @@ async def read_journal(unit: str, cursor: Optional[str] = None, *,
     if current_boot:
         cmd.extend(['-b', '0'])
     if start_ago_ms is not None:
+        if start_time is not None:
+            raise RuntimeError("Cannot specify both start_ago_ms and start_time")
         cmd.extend(['-S', f'-{start_ago_ms}ms'])
+    if start_time is not None:
+        timestamp = datetime.datetime.fromtimestamp(start_time).strftime('%Y-%m-%d %H:%M:%S.%f')
+        cmd.extend(['-S', timestamp])
+    if end_time is not None:
+        timestamp = datetime.datetime.fromtimestamp(end_time).strftime('%Y-%m-%d %H:%M:%S.%f')
+        cmd.extend(['-U', timestamp])
     try:
         journal = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
         assert journal.stdout is not None
@@ -639,3 +651,39 @@ def get_product_info() -> dict[str, str]:
 
     dmi_info.update(dt_info)
     return dmi_info
+
+
+def get_unit_for_cgroup(cgroup: str) -> Tuple[Optional[int], Optional[str]]:
+    bits = cgroup.split(':', 2)
+    if len(bits) < 3:
+        return None, None
+    path_segments = bits[2].strip('/').split('/')
+    if len(path_segments) < 2:
+        return None, None
+    if path_segments[0] == 'user.slice':
+        user = 0
+        if len(path_segments) > 2:
+            user_slice = path_segments[1]
+            uid_match = re.fullmatch(r'user-(\d+)\.slice', user_slice)
+            if uid_match:
+                user = int(uid_match.group(1))
+    elif path_segments[0] == 'system.slice':
+        user = None
+    else:
+        return None, None
+
+    unit = None
+    for segment in reversed(path_segments[1:]):
+        if segment.endswith('.service'):
+            unit = segment
+            break
+        if re.fullmatch(r'app-.+-[^-]+\.scope', segment):
+            unit = segment
+            break
+        if re.fullmatch(r'session-\d+\.scope', segment):
+            unit = segment
+            break
+
+    if unit is None:
+        return None, None
+    return user, unit

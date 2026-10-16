@@ -85,11 +85,20 @@ def run() -> bool:
         if breakpad.returncode:
             logger.error(f'Breakpad core_handler failed with status {breakpad.returncode}')
 
+        cgroup = None
+        try:
+            cgroup = sls.util.read_file(f'/proc/{P}/cgroup')
+        except OSError as exc:
+            logger.warning(f'Failed to read cgroup: {exc}')
+
         try:
             os.setxattr(tmpfile, 'user.executable', f.encode())
             os.setxattr(tmpfile, 'user.comm', e.encode())
 
             os.setxattr(tmpfile, 'user.path', path.encode())
+            if cgroup:
+                assert isinstance(cgroup, str)
+                os.setxattr(tmpfile, 'user.cgroup', cgroup.encode())
 
             build_id = sls.util.get_exe_build_id(path)
             if build_id is not None:

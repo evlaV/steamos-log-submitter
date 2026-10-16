@@ -230,6 +230,14 @@ class JournalHelper(Helper):
         tags['unit'] = unit
         fingerprint.append(f'unit:{unit}')
 
+        if unit.startswith('user.'):
+            unit_file = f'/usr/lib/systemd/user/{unit[5:]}'
+        else:
+            unit_file = f'/usr/lib/systemd/system/{unit}'
+        package = sls.util.get_path_package(unit_file)
+        if package:
+            tags['pkgname'], tags['pkgver'] = package
+
         extra['kernel'] = os.uname().release
 
         log = []

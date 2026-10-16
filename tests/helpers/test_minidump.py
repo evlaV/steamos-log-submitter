@@ -11,8 +11,8 @@ import tempfile
 import steamos_log_submitter.util as util
 from steamos_log_submitter.helpers import HelperResult
 from steamos_log_submitter.helpers.minidump import MinidumpHelper as helper
-from .. import custom_dsn
-from .. import mock_config, open_shim  # NOQA: F401
+from .. import awaitable, custom_dsn
+from .. import count_hits, mock_config, open_shim  # NOQA: F401
 
 dsn = custom_dsn('helpers.minidump')
 
@@ -157,3 +157,26 @@ async def test_environ_sanitization():
         'MAIL': '/var/spool/mail/${USER}',
         'PAGER': 'less',
     }
+
+
+@pytest.mark.asyncio
+async def test_cgroup_xattr(monkeypatch, count_hits):
+    async def read_journal(unit, uid, start_time, end_time):
+        count_hits()
+        assert unit == 'hev.service'
+        assert uid == 1000
+        assert abs(end_time - start_time - helper.journal_seconds) < 0.001
+        return None, None
+
+    monkeypatch.setattr(util, 'get_build_id', lambda: None)
+    monkeypatch.setattr(util, 'get_version_id', lambda: None)
+    monkeypatch.setattr(util, 'telemetry_unit_id', lambda: None)
+    monkeypatch.setattr(util, 'read_journal', read_journal)
+    monkeypatch.setattr(httpx.AsyncClient, 'post', awaitable(lambda *args, **kwargs: httpx.Response(200)))
+
+    mdmp = tempfile.NamedTemporaryFile(suffix='.dmp', dir=os.getcwd())  # tmpfs doesn't support user xattrs for some reason
+    mdmp.write(b'MDMP')
+    os.setxattr(mdmp.name, 'user.cgroup', b'0::/user.slice/user-1000.slice/hev.service')
+
+    assert await helper.submit(mdmp.name) == HelperResult.OK
+    assert count_hits.hits == 1
