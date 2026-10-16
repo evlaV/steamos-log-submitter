@@ -296,6 +296,8 @@ async def read_journal(unit: str, cursor: Optional[str] = None, *,
             cursor = log['__CURSOR']
             if uid is not None and log.get('_UID') != str(uid):
                 continue
+            if '_MACHINE_ID' in log:
+                del log['_MACHINE_ID']
             if allow_system:
                 if log.get('_SYSTEMD_UNIT') == unit:
                     logs.append(log)

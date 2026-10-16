@@ -62,18 +62,18 @@ async def test_filtering(fake_async_subprocess, monkeypatch):
             '''.strip())
         else:
             return Process(stdout=b'''
-                {"_SYSTEMD_UNIT":"hev.service","_UID":"0","_MESSAGE":"Vital signs are dropping.","__CURSOR":"1"}
-                {"_SYSTEMD_USER_UNIT":"hev.service","_UID":"0","_MESSAGE":"Vital signs are dropping.","__CURSOR":"2"}
-                {"_SYSTEMD_UNIT":"hev.service","_UID":"1000","_MESSAGE":"Minor lacerations detected.","__CURSOR":"3"}
-                {"_SYSTEMD_USER_UNIT":"hev.service","_UID":"1000","_MESSAGE":"Minor lacerations detected.","__CURSOR":"4"}
-                {"_SYSTEMD_UNIT":"hev.service","_UID":"1001","_MESSAGE":"Major lacerations detected.","__CURSOR":"5"}
-                {"_SYSTEMD_USER_UNIT":"hev.service","_UID":"1001","_MESSAGE":"Major lacerations detected.","__CURSOR":"6"}
-                {"_SYSTEMD_UNIT":"gman.service","_UID":"0","_MESSAGE":"Wake up and smell the ashes.","__CURSOR":"7"}
-                {"_SYSTEMD_USER_UNIT":"gman.service","_UID":"0","_MESSAGE":"Wake up and smell the ashes.","__CURSOR":"8"}
-                {"_SYSTEMD_UNIT":"gman.service","_UID":"1000","_MESSAGE":"Mister Freeman.","__CURSOR":"9"}
-                {"_SYSTEMD_USER_UNIT":"gman.service","_UID":"1000","_MESSAGE":"Mister Freeman.","__CURSOR":"10"}
-                {"_SYSTEMD_UNIT":"gman.service","_UID":"1001","_MESSAGE":"Mister Freeman.","__CURSOR":"11"}
-                {"_SYSTEMD_USER_UNIT":"gman.service","_UID":"1001","_MESSAGE":"Mister Freeman.","__CURSOR":"12"}
+                {"_MACHINE_ID": "gordon", "_SYSTEMD_UNIT":"hev.service","_UID":"0","_MESSAGE":"Vital signs are dropping.","__CURSOR":"1"}
+                {"_MACHINE_ID": "gordon", "_SYSTEMD_USER_UNIT":"hev.service","_UID":"0","_MESSAGE":"Vital signs are dropping.","__CURSOR":"2"}
+                {"_MACHINE_ID": "gordon", "_SYSTEMD_UNIT":"hev.service","_UID":"1000","_MESSAGE":"Minor lacerations detected.","__CURSOR":"3"}
+                {"_MACHINE_ID": "gordon", "_SYSTEMD_USER_UNIT":"hev.service","_UID":"1000","_MESSAGE":"Minor lacerations detected.","__CURSOR":"4"}
+                {"_MACHINE_ID": "gordon", "_SYSTEMD_UNIT":"hev.service","_UID":"1001","_MESSAGE":"Major lacerations detected.","__CURSOR":"5"}
+                {"_MACHINE_ID": "gordon", "_SYSTEMD_USER_UNIT":"hev.service","_UID":"1001","_MESSAGE":"Major lacerations detected.","__CURSOR":"6"}
+                {"_MACHINE_ID": "gordon", "_SYSTEMD_UNIT":"gman.service","_UID":"0","_MESSAGE":"Wake up and smell the ashes.","__CURSOR":"7"}
+                {"_MACHINE_ID": "gordon", "_SYSTEMD_USER_UNIT":"gman.service","_UID":"0","_MESSAGE":"Wake up and smell the ashes.","__CURSOR":"8"}
+                {"_MACHINE_ID": "gordon", "_SYSTEMD_UNIT":"gman.service","_UID":"1000","_MESSAGE":"Mister Freeman.","__CURSOR":"9"}
+                {"_MACHINE_ID": "gordon", "_SYSTEMD_USER_UNIT":"gman.service","_UID":"1000","_MESSAGE":"Mister Freeman.","__CURSOR":"10"}
+                {"_MACHINE_ID": "gordon", "_SYSTEMD_UNIT":"gman.service","_UID":"1001","_MESSAGE":"Mister Freeman.","__CURSOR":"11"}
+                {"_MACHINE_ID": "gordon", "_SYSTEMD_USER_UNIT":"gman.service","_UID":"1001","_MESSAGE":"Mister Freeman.","__CURSOR":"12"}
             '''.strip())
 
     monkeypatch.setattr(asyncio, 'create_subprocess_exec', test_args)
