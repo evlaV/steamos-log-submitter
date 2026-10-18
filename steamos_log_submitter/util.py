@@ -451,6 +451,10 @@ def get_dmi_info() -> dict[str, str]:
             'AOKZOE A1 Pro': 'AOKZOE A1 Pro',
             'AOKZOE A1X': 'AOKZOE A1X',
         },
+        'ASUS': {
+            'RC74XA': 'ROG Xbox Ally X20',
+            'GZ302EAC': 'ROG Flow Z13-KJP',
+        },
         'ASUSTeK COMPUTER INC.': {
             'RC71L': 'ROG Ally',
             'RC72LA': 'ROG Ally X',
@@ -521,6 +525,7 @@ def get_dmi_info() -> dict[str, str]:
             'MS-1T42': 'MSI Claw 7 AI+ A2VM',
             'MS-1T52': 'MSI Claw 8 AI+ A2VM',
             'MS-1T8K': 'MSI Claw A8 BZ2EM',
+            'MS-1T91': 'MSI Claw 8 EX AI+ CG3EM',
         },
         'MystenLabs, Inc.': {
             'SuiPlay 0X1': 'SuiPlay 0X1',
