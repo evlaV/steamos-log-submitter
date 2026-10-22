@@ -75,10 +75,6 @@ class JournalHelper(Helper):
             assert isinstance(invocation, str)
             if invocation not in invocations:
                 continue
-            if '_HOSTNAME' in log:
-                del log['_HOSTNAME']
-            if '_MACHINE_ID' in log:
-                del log['_MACHINE_ID']
             invocation_logs = invocation_results.get(invocation, [])
             invocation_logs.append(log)
             invocation_results[invocation] = invocation_logs

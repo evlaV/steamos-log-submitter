@@ -310,6 +310,8 @@ async def read_journal(unit: str, cursor: Optional[str] = None, *,
                 continue
             if '_MACHINE_ID' in log:
                 del log['_MACHINE_ID']
+            if '_HOSTNAME' in log:
+                del log['_HOSTNAME']
             if allow_system:
                 if log.get('_SYSTEMD_UNIT') == unit:
                     logs.append(log)
