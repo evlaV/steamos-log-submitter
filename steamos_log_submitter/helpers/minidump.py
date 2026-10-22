@@ -73,7 +73,11 @@ class MinidumpHelper(Helper):
                 uid, unit = sls.util.get_unit_for_cgroup(cgroup)
                 if unit is not None:
                     mtime = os.stat(fname).st_mtime
-                    journal, cursor = await sls.util.read_journal(unit, uid=uid, start_time=mtime - cls.journal_seconds, end_time=mtime)
+                    journal, cursor = await sls.util.read_journal(unit, uid=uid,
+                                                                  allow_user=uid is not None,
+                                                                  allow_system=uid is None,
+                                                                  start_time=mtime - cls.journal_seconds,
+                                                                  end_time=mtime)
                     if journal:
                         event.extra['journal'] = journal
         except OSError as e:
