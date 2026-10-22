@@ -161,7 +161,7 @@ async def test_environ_sanitization():
 
 @pytest.mark.asyncio
 async def test_cgroup_xattr(monkeypatch, count_hits):
-    async def read_journal(unit, uid, start_time, end_time):
+    async def read_journal(unit, uid, start_time, end_time, *args, **kwargs):
         count_hits()
         assert unit == 'hev.service'
         assert uid == 1000
