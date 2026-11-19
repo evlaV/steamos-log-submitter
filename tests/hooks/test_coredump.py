@@ -190,17 +190,13 @@ def test_package(monkeypatch, count_hits) -> None:
     assert count_hits.hits == 3
 
 
-def test_no_collect(monkeypatch) -> None:
-    attempt = 0
+def run_systemd_coredump(monkeypatch, *extra: str) -> tuple[list[str], dict]:
+    calls = []
 
     def fake_subprocess(*args, **kwargs) -> Popen:
-        nonlocal attempt
+        calls.append((args[0], kwargs))
         ret = Popen()
         ret.stdin = io.BytesIO()
-        assert attempt < 1
-        if attempt == 0:
-            assert args[0] == ['/usr/lib/systemd/systemd-coredump', 'P', 'u', 'g', 's', '1', 'c', 'h']
-        attempt += 1
         return ret
 
     monkeypatch.setattr(hook, 'tee', lambda *_: None)
@@ -208,30 +204,56 @@ def test_no_collect(monkeypatch) -> None:
     monkeypatch.setattr(os, 'setxattr', unreachable)
     monkeypatch.setattr(shutil, 'chown', lambda *args, **kwargs: None)
     monkeypatch.setattr(subprocess, 'Popen', fake_subprocess)
-    monkeypatch.setattr(sys, 'argv', ['python', 'P', 'e', 'u', 'g', 's', '1', 'c', 'h', 'f', '/home/deck/.local/share/Steam/ubuntu12_64/cef.so'])
+    monkeypatch.setattr(sys, 'argv', ['python', 'P', 'e', 'u', 'g', 's', '1', 'c', 'h', 'f', '/home/deck/.local/share/Steam/ubuntu12_64/cef.so', *extra])
 
     assert not hook.run()
+    assert len(calls) == 1
+    return calls[0]
+
+
+def test_no_collect(monkeypatch) -> None:
+    args, _ = run_systemd_coredump(monkeypatch)
+    assert args == ['/usr/lib/systemd/systemd-coredump', 'P', 'u', 'g', 's', '1', 'c', 'h']
 
 
 def test_dumpable(monkeypatch) -> None:
-    attempt = 0
+    args, _ = run_systemd_coredump(monkeypatch, 'd')
+    assert args == ['/usr/lib/systemd/systemd-coredump', 'P', 'u', 'g', 's', '1', 'c', 'h', 'd']
 
-    def fake_subprocess(*args, **kwargs) -> Popen:
-        nonlocal attempt
-        ret = Popen()
-        ret.stdin = io.BytesIO()
-        assert attempt < 1
-        if attempt == 0:
-            assert args[0] == ['/usr/lib/systemd/systemd-coredump', 'P', 'u', 'g', 's', '1', 'c', 'h', 'd']
-        attempt += 1
-        return ret
 
-    monkeypatch.setattr(hook, 'tee', lambda *_: None)
-    monkeypatch.setattr(os, 'rename', lambda *_: None)
-    monkeypatch.setattr(os, 'setxattr', unreachable)
-    monkeypatch.setattr(shutil, 'chown', lambda *args, **kwargs: None)
-    monkeypatch.setattr(subprocess, 'Popen', fake_subprocess)
-    monkeypatch.setattr(sys, 'argv', ['python', 'P', 'e', 'u', 'g', 's', '1', 'c', 'h', 'f', '/home/deck/.local/share/Steam/ubuntu12_64/cef.so', 'd'])
+def test_dumpable_warning(monkeypatch, caplog) -> None:
+    run_systemd_coredump(monkeypatch)
+    assert 'No dumpability' in caplog.text
 
-    assert not hook.run()
-    assert attempt == 1
+    caplog.clear()
+    run_systemd_coredump(monkeypatch, '1')
+    assert 'No dumpability' not in caplog.text
+
+
+def test_pidfd(monkeypatch) -> None:
+    fd = os.open(os.devnull, os.O_RDONLY)
+    try:
+        args, kwargs = run_systemd_coredump(monkeypatch, '1', str(fd))
+    finally:
+        os.close(fd)
+
+    assert args == ['/usr/lib/systemd/systemd-coredump', 'P', 'u', 'g', 's', '1', 'c', 'h', '1', str(fd)]
+    assert kwargs['pass_fds'] == (fd,)
+
+
+def test_pidfd_empty(monkeypatch) -> None:
+    # kernels older than 6.16 expand %F to an empty string
+    args, kwargs = run_systemd_coredump(monkeypatch, '1', '')
+
+    assert args == ['/usr/lib/systemd/systemd-coredump', 'P', 'u', 'g', 's', '1', 'c', 'h', '1']
+    assert not kwargs['pass_fds']
+
+
+def test_pidfd_closed(monkeypatch) -> None:
+    fd = os.open(os.devnull, os.O_RDONLY)
+    os.close(fd)
+
+    args, kwargs = run_systemd_coredump(monkeypatch, '1', str(fd))
+
+    assert args == ['/usr/lib/systemd/systemd-coredump', 'P', 'u', 'g', 's', '1', 'c', 'h', '1']
+    assert not kwargs['pass_fds']

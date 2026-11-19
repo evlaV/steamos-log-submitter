@@ -65,9 +65,27 @@ def should_collect(path: str) -> bool:
     return True
 
 
+def kernel_pidfd(F: str | None) -> int | None:
+    # %F expands to the number of a pidfd the kernel installed in this process
+    # (Linux >= 6.16), or to an empty string on older kernels.
+    if not F:
+        return None
+    try:
+        fd = int(F)
+    except ValueError:
+        return None
+    try:
+        os.fstat(fd)
+    except OSError:
+        logger.warning(f'pidfd {fd} passed in core_pattern is not open')
+        return None
+    return fd
+
+
 def run() -> bool:
     P, e, u, g, s, t, c, h, f, E, *tail = sys.argv[1:]
     d = tail.pop(0) if tail else None
+    F = tail.pop(0) if tail else None
 
     logger.info(f'Process {P} ({e}) dumped core with signal {s} at {time.ctime(int(t))}')
     try:
@@ -77,12 +95,20 @@ def run() -> bool:
     minidump = f'{t}-{e}-{P}-{appid}.dmp'
     tmpfile = f'{sls.pending}/minidump/.staging-{minidump}'
     systemd_args = [P, u, g, s, t, c, h]
+    pass_fds: tuple[int, ...] = ()
     if d is not None:
         # %d (dumpability) lets systemd-coredump grant the user read access to their own core
         systemd_args.append(d)
     else:
         logger.warning('No dumpability (%d) passed in core_pattern, core will only be readable by root')
-    systemd = subprocess.Popen(['/usr/lib/systemd/systemd-coredump', *systemd_args], stdin=subprocess.PIPE)
+    if F is not None:
+        pidfd = kernel_pidfd(F)
+        # %F (pidfd) makes the metadata trustworthy (belongs to the crashed process)
+        if pidfd is not None:
+            systemd_args.append(str(pidfd))
+            # Hand over the pidfd explicitly so that Popen doesn't close it.
+            pass_fds = (pidfd,)
+    systemd = subprocess.Popen(['/usr/lib/systemd/systemd-coredump', *systemd_args], stdin=subprocess.PIPE, pass_fds=pass_fds)
 
     path = E.replace('!', '/')
     if should_collect(path):
