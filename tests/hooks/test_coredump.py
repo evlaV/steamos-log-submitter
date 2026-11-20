@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # vim:ts=4:sw=4:et
 #
-# Copyright (c) 2023 Valve Software
+# Copyright (c) 2023-2026 Valve Software
 # Maintainer: Vicki Pfau <vi@endrift.com>
 import io
 import os
@@ -211,3 +211,27 @@ def test_no_collect(monkeypatch) -> None:
     monkeypatch.setattr(sys, 'argv', ['python', 'P', 'e', 'u', 'g', 's', '1', 'c', 'h', 'f', '/home/deck/.local/share/Steam/ubuntu12_64/cef.so'])
 
     assert not hook.run()
+
+
+def test_dumpable(monkeypatch) -> None:
+    attempt = 0
+
+    def fake_subprocess(*args, **kwargs) -> Popen:
+        nonlocal attempt
+        ret = Popen()
+        ret.stdin = io.BytesIO()
+        assert attempt < 1
+        if attempt == 0:
+            assert args[0] == ['/usr/lib/systemd/systemd-coredump', 'P', 'u', 'g', 's', '1', 'c', 'h', 'd']
+        attempt += 1
+        return ret
+
+    monkeypatch.setattr(hook, 'tee', lambda *_: None)
+    monkeypatch.setattr(os, 'rename', lambda *_: None)
+    monkeypatch.setattr(os, 'setxattr', unreachable)
+    monkeypatch.setattr(shutil, 'chown', lambda *args, **kwargs: None)
+    monkeypatch.setattr(subprocess, 'Popen', fake_subprocess)
+    monkeypatch.setattr(sys, 'argv', ['python', 'P', 'e', 'u', 'g', 's', '1', 'c', 'h', 'f', '/home/deck/.local/share/Steam/ubuntu12_64/cef.so', 'd'])
+
+    assert not hook.run()
+    assert attempt == 1
