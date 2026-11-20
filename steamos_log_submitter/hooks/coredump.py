@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # vim:ts=4:sw=4:et
 #
-# Copyright (c) 2022-2023 Valve Software
+# Copyright (c) 2022-2026 Valve Software
 # Maintainer: Vicki Pfau <vi@endrift.com>
 import importlib.machinery
 import logging
@@ -66,7 +66,8 @@ def should_collect(path: str) -> bool:
 
 
 def run() -> bool:
-    P, e, u, g, s, t, c, h, f, E = sys.argv[1:]
+    P, e, u, g, s, t, c, h, f, E, *tail = sys.argv[1:]
+    d = tail.pop(0) if tail else None
 
     logger.info(f'Process {P} ({e}) dumped core with signal {s} at {time.ctime(int(t))}')
     try:
@@ -75,7 +76,13 @@ def run() -> bool:
         appid = None
     minidump = f'{t}-{e}-{P}-{appid}.dmp'
     tmpfile = f'{sls.pending}/minidump/.staging-{minidump}'
-    systemd = subprocess.Popen(['/usr/lib/systemd/systemd-coredump', P, u, g, s, t, c, h], stdin=subprocess.PIPE)
+    systemd_args = [P, u, g, s, t, c, h]
+    if d is not None:
+        # %d (dumpability) lets systemd-coredump grant the user read access to their own core
+        systemd_args.append(d)
+    else:
+        logger.warning('No dumpability (%d) passed in core_pattern, core will only be readable by root')
+    systemd = subprocess.Popen(['/usr/lib/systemd/systemd-coredump', *systemd_args], stdin=subprocess.PIPE)
 
     path = E.replace('!', '/')
     if should_collect(path):
