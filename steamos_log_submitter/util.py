@@ -196,7 +196,7 @@ def telemetry_unit_id() -> Optional[str]:
 
 def get_steamos_branch() -> Optional[str]:
     try:
-        result = subprocess.run(['/usr/bin/steamos-select-branch', '-c'], capture_output=True, errors='replace', check=True)
+        result = subprocess.run(['/usr/bin/holo-select-branch', '-c'], capture_output=True, errors='replace', check=True)
         return result.stdout.strip()
     except (subprocess.SubprocessError, OSError) as e:
         logger.warning('Failed to read SteamOS branch', exc_info=e)
